@@ -5096,6 +5096,25 @@ slow-read log). For anything gated on a server read, wait explicitly:
 Match words only the loaded state has (a row still loading must not match),
 so the wait still fails when the data never comes.
 
+### A Maestro tap on a toolbar button types a word instead
+Symptom: on Android, `tapOn: "Bold"` leaves the toolbar unchanged, the field
+gains the word `bold `, and the next "Bold is selected" wait fails. It may pass
+locally and fail on CI, or pass one day and fail the next. It reads as a broken
+style toggle in the editor library. It is the test.
+
+Maestro matches `tapOn: "<text>"` against both text and accessibility text,
+without regard to case, and it also matches the keyboard's views. Gboard offers
+words it has learned as suggestion chips. After a flow has typed "bold" once,
+or right after typing it, the chip labelled `bold` matches before the button
+does, and the tap commits the word. Its log line shows the target:
+`Tapping on element: … accessibilityText=bold … resource-id=com.google.android.inputmethod.latin…`.
+
+Tap every control by its test id (`tapOn: { id: "rich-bold" }`, also for
+`below:` anchors) whenever the keyboard is up. Then wait on the control's own
+state (`visible: { id: …, selected: true }`) before typing on. Before
+concluding a library fault from a failed toggle, read the `Tapping on element`
+line for that step.
+
 ### Read production before designing a migration
 Querying the real data first turned a merge into a union: no two boards used the
 same label name and every embedded id was already globally unique, so each id
