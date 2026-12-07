@@ -2610,6 +2610,36 @@ teal. Build toggles from `Pressable` and views you control. Assume any RNW
 control wrapping a platform widget may not be themeable, and confirm with a
 screenshot rather than trusting the props.
 
+### One icon stays blank on a slow connection, and Sentry reports "12000ms timeout exceeded"
+On web, `@expo/vector-icons` loads its font from the first `Icon` to mount:
+that icon renders an empty `<Text />` until expo-font's `loadAsync` resolves,
+and on web `loadAsync` waits on `fontfaceobserver` with a 12 s limit. On a slow
+connection the check gives up and rejects, and nothing catches it:
+`componentDidMount` awaits it with no catch, and expo-font's own try/catch
+cannot see the async rejection (upgrading expo-font does not help). So that
+one icon, usually the first in the nav, stays blank for the session, and an
+unhandled rejection reaches your error reporter. Every icon that mounts later
+draws, because `loadAsync` injected the `@font-face` rule synchronously and
+`Font.isLoaded` on web only checks that the rule exists.
+
+Fix: start the load yourself before anything renders, from a web-only seam
+(`iconFont.web.ts` beside a native no-op), and drop the rejection:
+
+```ts
+// iconFont.web.ts, called from index.ts before registerRootComponent
+export function loadIconFont(): void {
+  Icon.loadFont().catch(() => {}); // a timed-out check, not a failed font
+}
+```
+
+The rule is in place before the first icon mounts, so every icon sees the
+font as loaded and draws; the browser swaps the glyphs in when the file
+arrives. Prove it in Playwright: `page.route` the font with a 15 s delay, sign
+in, and assert every nav icon has glyph text and no `pageerror` arrives. Run
+the same check without the call to see it fail (the timeout reaches the page).
+A smaller font (a subset holding only the glyphs you use) makes the timeout
+rarer, but does not remove it.
+
 ### `accessibilityState` reaches the screen and never the DOM
 react-native-web 0.21 maps none of `accessibilityState.checked`, `.selected`
 or `.expanded` to ARIA: the rendered element carried the active background or
