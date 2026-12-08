@@ -5621,7 +5621,8 @@ What it cannot show, so these are the steps a person keeps:
 - **A notification tapped from outside the app.** SpringBoard drops synthetic
   taps on a home-screen banner or a Notification Center entry (idb, with or
   without a press duration, and Maestro alike): the banner goes, the app never
-  opens. Background and cold-start taps need a phone.
+  opens. Background and cold-start taps need a phone. (agent-sim, below, does tap
+  a banner through to the app.)
 - **The lock-screen media buttons.** No Now Playing platter is drawn, Control
   Center is empty, and nothing on the command line sends a remote play, pause
   or skip. The log line above proves the app publishes; the buttons need a
@@ -5647,6 +5648,62 @@ another simulator boots**: a `simctl io <udid> screenshot` that normally takes a
 second timed out at 60, and a `terminate`/`launch` pair returned without
 relaunching anything. Bound every call, and when a step's screenshot looks like
 the step never happened, check the process id changed before believing it.
+
+### An iPhone simulator on Linux, with no Mac (agent-sim)
+[agent-sim](https://github.com/Developing-Gamer/agent-sim) runs Apple's iOS
+runtime on x86-64 Linux, on the CPU: no Mac, no GPU. A debug build for the
+arm64 simulator that loads JavaScript from Metro on `localhost` runs against
+Metro and the Firebase emulators on the same machine. Measured on 10 cores and
+15 GB: boot 45 s, relaunch to the first list 11 to 18 s, fast refresh 1.5 s,
+one phone 6.5 GB at rest and 8 GB at most (no room for an Android emulator
+beside it).
+
+What runs, which the headless Mac route above could not: a banner tapped from
+the background (0.5 s to the screen) and from a terminated app (14 s)
+(`agent-sim push <bundle> payload.json`), the lock screen, deep links, the
+share sheet, the out-of-process photo and file pickers, inline video, Safari
+and Files, `record`, and `snapshot-phone save|restore` (about a minute and 1 GB).
+What does not: a camera, and a push token, since an unsigned debug build has no
+`aps-environment`, so registering one fails and the app's own LogBox toast
+covers the tab bar (tap its x).
+
+**Firebase emulators, Metro or a dev server die with `EMFILE` only while the
+phone runs.** It holds about forty inotify instances and the default
+`fs.inotify.max_user_instances` is 128; each victim names its own file, not the
+limit. `echo 'fs.inotify.max_user_instances = 1024' | sudo tee
+/etc/sysctl.d/60-inotify-instances.conf && sudo sysctl --system`.
+
+**`agent-sim up` on a running phone reboots it** (45 s) and drops the app to
+the home screen. Look at `agent-sim status` first.
+
+**`tap` says "tapped" and nothing happened.** It reports success for a disabled
+element (a modal or alert over it often is the cause) and `type` reports "typed
+N characters" with nothing focused. The first tap after a relaunch, a toast or
+a transition is lost about one time in twelve. Check the element's snapshot
+line for `disabled`, then tap, then wait for text only the next screen has, and
+tap once more if it never comes; eleven of twelve round trips needed no retry.
+
+**A deep link opened right after `launch` does nothing.** It is dropped while
+the JavaScript is loading, silently. Wait for a screen's text, then `open`.
+
+**A red screen `Firebase: Error (auth/already-initialized)` right after saving a
+file.** Fast refresh re-ran a module that calls `initializeAuth`, and so did
+saving one it imports (an env module, say). Development only; relaunch.
+
+**The app aborts on opening the camera.** A simulator has no camera, and a
+picker that presents it without checking availability raises `SIGABRT` (as on
+Apple's simulator). Test the camera on a phone; guard the call if the app can
+run where there is none.
+
+**`agent-sim doctor` and System Monitor both mention a GPU driver.** The phone
+draws through `mtlvk` on lavapipe (Mesa's CPU Vulkan): `libvulkan_lvp.so` is the
+only Vulkan library its process maps. A broken NVIDIA driver (library and kernel
+module versions apart, `nvidia-smi` failing) does not slow it.
+
+**An editor's text and a popover over it are not in `snapshot`.** The
+accessibility tree omits them. Assert what was stored, and look at a
+`screenshot -o <file>` (the flag, not a positional path); a landscape
+screenshot is written sideways.
 
 ## Rules protect clients — not your own backend
 
@@ -5802,6 +5859,8 @@ This stack is full of APIs that are *present* but inert in your configuration:
 - a bundled workspace package left in `dependencies` — installed anyway
 - `app.json` native config in a bare workflow — never read without prebuild
 - a push send to an empty token list — returns success
+- a simulator driver's `tap` on a disabled control, and its `type` with
+  nothing focused — both report success
 
 None of these error. **When a fix produces no visible change, first ask whether
 the mechanism ran at all** — before concluding the fix was insufficient and
