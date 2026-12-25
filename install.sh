@@ -12,7 +12,7 @@ usage() {
     echo "Back-compat custom: $0 /path/to/skills"
     echo "Uninstall all:      $0 --uninstall"
     echo ""
-    echo "Installs skills: circuit-sim, commit, elmer-fem, expo-firebase-stack,"
+    echo "Installs skills: circuit-sim, commit, elmer-fem,"
     echo "                 mermaid, memory, netlist-to-schematic, playwright-cli,"
     echo "                 robust-doc, shellcheck, technical-report, uv"
     exit 1

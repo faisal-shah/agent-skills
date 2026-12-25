@@ -42,7 +42,7 @@ function Show-Usage {
     Write-Output "  Custom skills dir: .\install.ps1 -SkillsDir C:\my\skills"
     Write-Output "  Uninstall all:     .\install.ps1 -Uninstall"
     Write-Output ""
-    Write-Output "Installs skills: circuit-sim, commit, elmer-fem, expo-firebase-stack,"
+    Write-Output "Installs skills: circuit-sim, commit, elmer-fem,"
     Write-Output "                 mermaid, memory, netlist-to-schematic, playwright-cli,"
     Write-Output "                 robust-doc, shellcheck, technical-report, uv"
     exit 1
